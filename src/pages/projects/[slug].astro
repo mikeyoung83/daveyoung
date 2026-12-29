@@ -3,6 +3,7 @@ import { render } from 'astro:content';
 import { Image, getImage } from 'astro:assets';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import FooterCta from '../../components/FooterCta.astro';
+import PhotoLightbox from '../../components/PhotoLightbox.astro';
 import { siteConfig } from '../../site-config';
 import { getProjects, formatCompleted, type Project } from '../../lib/projects';
 
@@ -24,10 +25,15 @@ const { project } = Astro.props;
 const { title, category, location, description, completedDate, photos } = project;
 const { Content } = await render(project.entry);
 const hasWriteUp = project.entry.body?.trim();
-const meta = [location, completedDate && `Completed ${formatCompleted(completedDate)}`].filter(Boolean);
+const meta = [location, completedDate && formatCompleted(completedDate)].filter(Boolean);
 
 // Link previews use the cover photo, cropped to the 1200×630 Open Graph size.
 const ogImage = await getImage({ src: photos[0].src, width: 1200, height: 630, fit: 'cover', format: 'jpg' });
+
+// Larger versions for the lightbox, only downloaded when a photo is opened.
+const fullSize = await Promise.all(
+  photos.map(({ src }) => getImage({ src, width: Math.min(src.width, 2000), format: 'webp' })),
+);
 ---
 
 <BaseLayout
@@ -50,18 +56,25 @@ const ogImage = await getImage({ src: photos[0].src, width: 1200, height: 630, f
       <div class="mt-10 grid gap-4 sm:grid-cols-2">
         {photos.map((photo, i) => (
           <figure class={photos.length % 2 === 1 && i === 0 ? 'sm:col-span-2' : ''} data-reveal>
-            <Image
-              src={photo.src}
-              alt={photo.alt}
-              widths={[480, 800, 1200, 1600]}
-              sizes={
-                photos.length % 2 === 1 && i === 0
-                  ? '(min-width: 896px) 864px, calc(100vw - 2rem)'
-                  : '(min-width: 896px) 424px, (min-width: 640px) 48vw, calc(100vw - 2rem)'
-              }
-              loading={i === 0 ? 'eager' : 'lazy'}
-              class="aspect-4/3 w-full rounded-box object-cover shadow-soft"
-            />
+            <a
+              href={fullSize[i].src}
+              data-lightbox
+              data-caption={photo.caption}
+              class="block cursor-zoom-in rounded-box"
+            >
+              <Image
+                src={photo.src}
+                alt={photo.alt}
+                widths={[480, 800, 1200, 1600]}
+                sizes={
+                  photos.length % 2 === 1 && i === 0
+                    ? '(min-width: 896px) 864px, calc(100vw - 2rem)'
+                    : '(min-width: 896px) 424px, (min-width: 640px) 48vw, calc(100vw - 2rem)'
+                }
+                loading={i === 0 ? 'eager' : 'lazy'}
+                class="aspect-4/3 w-full rounded-box object-cover shadow-soft"
+              />
+            </a>
             {photo.caption && (
               <figcaption class="mt-2 text-sm text-base-content/60">{photo.caption}</figcaption>
             )}
@@ -78,4 +91,5 @@ const ogImage = await getImage({ src: photos[0].src, width: 1200, height: 630, f
   </article>
 
   <FooterCta />
+  <PhotoLightbox />
 </BaseLayout>
